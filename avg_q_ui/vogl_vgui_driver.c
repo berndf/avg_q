@@ -103,10 +103,10 @@ static struct {
  int lastbutton;
  int lastx;
  int lasty;
- int left;
- int top;
- int width;
+ int width;  /* Size of the drawing area (canvas) */
  int height;
+ int window_width;  /* Size of the window, for restoring it in VGUI_init() */
+ int window_height;
  int line_width;
  int line_style;
  int draw_lastx, draw_lasty;
@@ -437,8 +437,13 @@ VGUI_init(void) {
   /* This means that we're executed for the first time */
   VGUI.width=FRAME_SIZE_X;
   VGUI.height=FRAME_SIZE_Y;
+  VGUI.window_width=FRAME_SIZE_X;
+  VGUI.window_height=FRAME_SIZE_Y;
  }
- gtk_window_set_default_size(GTK_WINDOW(VGUI.window), VGUI.width, VGUI.height);
+ /* Restore the window size, not the drawing area size: The window also
+  * contains the menu bar, so using the drawing area size here would shrink
+  * the drawing area by the menu bar height on every restart. */
+ gtk_window_set_default_size(GTK_WINDOW(VGUI.window), VGUI.window_width, VGUI.window_height);
  g_signal_connect(G_OBJECT (VGUI.window), "destroy", G_CALLBACK(window_destroy_event), NULL);
 
  box1 = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -826,6 +831,10 @@ VGUI_exit(void) {
   cairo_surface_destroy (VGUI.surface);
   VGUI.cr=NULL;
  }
+ /* Remember the window size for the next VGUI_init(). gtk_window_get_default_size()
+  * returns the size that gtk_window_set_default_size() expects; the widget
+  * allocation is not suitable for this purpose. */
+ gtk_window_get_default_size(GTK_WINDOW(VGUI.window), &VGUI.window_width, &VGUI.window_height);
  gtk_window_destroy (GTK_WINDOW(VGUI.window));
  return (1);
 }
