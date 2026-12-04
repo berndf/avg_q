@@ -1,0 +1,30 @@
+# interpolate_channels test: add channel(s) at the centre of an octahedron
+# of 6 channels with values 10..60. The interpolated value is the average
+# of the surrounding channels, i.e. 35.
+# Multiple channelname x y z blocks are processed in order, each seeing the
+# previously interpolated channels. The second block sits at the same
+# position as the first one, exercising the nearest-channel fallback.
+# Exits non-zero (via assert -E) if any property is wrong.
+readasc interpolate_octahedron.asc
+interpolate_channels New 0 0 0
+assert -E nr_of_channels == 7
+assert -E channelname == New
+remove_channel -k New
+assert -E nr_of_channels == 1
+assert -E firstvalue == 35
+null_sink
+-
+readasc interpolate_octahedron.asc
+interpolate_channels New1 0 0 0 New2 0 0 0
+assert -E nr_of_channels == 8
+assert -E channelname == New1
+assert -E channelname == New2
+remove_channel -k New1
+assert -E firstvalue == 35
+null_sink
+-
+readasc interpolate_octahedron.asc
+interpolate_channels New1 0 0 0 New2 0 0 0
+remove_channel -k New2
+assert -E firstvalue == 35
+null_sink

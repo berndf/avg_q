@@ -63,6 +63,7 @@ LOCAL void (* const method_selects[])(transform_info_ptr)={
 #endif
  select_import_point,
  select_integrate,
+ select_interpolate_channels,
  select_invert,
  select_laplacian,
  select_link_order,

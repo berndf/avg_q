@@ -19,7 +19,7 @@ SET(ALL_SOURCES
  calc_binomial_items.c change_axes.c minmax.c correlate.c
  growing_buf.c set_comment.c svdecomp.c add_channels.c query.c
  raw_fft.c add_zerochannel.c
- laplacian.cc append.c add_value.c
+ laplacian.cc interpolate_channels.cc append.c add_value.c
  recode.c assert.c null_source.c invert.c echo.c push.c pop.c
  link_order.c swap_ix.c swap_ic.c convolve.c
  method_list.c validate.c

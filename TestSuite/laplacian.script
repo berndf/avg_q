@@ -1,0 +1,38 @@
+# laplacian test on a spherical cap of 13 channels: pole Pz, inner ring
+# A1..A4 at 45 degrees elevation, outer ring B1..B8 near the equator.
+# All B channels lie on the convex hull (their triangulation fans are
+# open), so they get no surrounding set and are dropped: 5 output channels
+# remain. With -R, the output is P(ch)-mean(P(surrounding)); all input
+# values are multiples of 60, so the results are float-exact.
+# Exits non-zero (via assert -E) if any property is wrong.
+readasc laplacian_ring.asc
+laplacian -R
+assert -E nr_of_channels == 5
+assert -E channelname == Pz
+remove_channel -k Pz
+assert -E firstvalue == -150
+null_sink
+-
+readasc laplacian_ring.asc
+laplacian -R
+remove_channel -k A1
+assert -E firstvalue == -230
+null_sink
+-
+readasc laplacian_ring.asc
+laplacian -R
+remove_channel -k A2
+assert -E firstvalue == -130
+null_sink
+-
+readasc laplacian_ring.asc
+laplacian -R
+remove_channel -k A3
+assert -E firstvalue == -150
+null_sink
+-
+readasc laplacian_ring.asc
+laplacian -R
+remove_channel -k A4
+assert -E firstvalue == -130
+null_sink

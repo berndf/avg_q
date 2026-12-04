@@ -580,19 +580,26 @@ set_channelposition_exit(transform_info_ptr tinfo) {
 /*{{{  select_set_channelposition(transform_info_ptr tinfo) {*/
 GLOBAL void
 select_set_channelposition(transform_info_ptr tinfo) {
- growing_buf description;
+ /* The method_description buffer is built once and kept; method_description
+  * itself is never freed anywhere, so a local growing_buf would leak it. */
+ static growing_buf description;
+ static Bool description_initialized=FALSE;
+
  tinfo->methods->transform_init= &set_channelposition_init;
  tinfo->methods->transform= &set_channelposition;
  tinfo->methods->transform_exit= &set_channelposition_exit;
  tinfo->methods->method_type=TRANSFORM_METHOD;
  tinfo->methods->method_name="set_channelposition";
- growing_buf_init(&description);
- growing_buf_takethis(&description,
-  "Transform method to set the position for a number of channels.\n"
-  "Currently known builtin sets:\n");
- for (char **in_builtin_sets=builtin_sets; *in_builtin_sets!=NULL; in_builtin_sets++) {
-  growing_buf_appendstring(&description, *in_builtin_sets);
-  growing_buf_appendstring(&description, *(in_builtin_sets+1)==NULL ? "\n" : ", ");
+ if (!description_initialized) {
+  growing_buf_init(&description);
+  growing_buf_takethis(&description,
+   "Transform method to set the position for a number of channels.\n"
+   "Currently known builtin sets:\n");
+  for (char **in_builtin_sets=builtin_sets; *in_builtin_sets!=NULL; in_builtin_sets++) {
+   growing_buf_appendstring(&description, *in_builtin_sets);
+   growing_buf_appendstring(&description, *(in_builtin_sets+1)==NULL ? "\n" : ", ");
+  }
+  description_initialized=TRUE;
  }
  tinfo->methods->method_description=description.buffer_start;
  tinfo->methods->local_storage_size=sizeof(set_channelposition_selection);

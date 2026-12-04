@@ -203,6 +203,7 @@ void select_write_brainvision(transform_info_ptr tinfo);
 void select_read_labview(transform_info_ptr tinfo);
 void select_read_curry(transform_info_ptr tinfo);
 void select_laplacian(transform_info_ptr tinfo);
+void select_interpolate_channels(transform_info_ptr tinfo);
 void select_write_mfx(transform_info_ptr tinfo);
 void select_append(transform_info_ptr tinfo);
 void select_add(transform_info_ptr tinfo);

@@ -1314,6 +1314,11 @@ Run_CursorSubScript(GSimpleAction *menuitem, GVariant *gv, gpointer data) {
  set_status("Running sub-script at cursor...");
  Run_Script();
 }
+LOCAL int
+Run_Subscript_Command_cb(GtkWidget *menuitem, GVariant *gv, gpointer data) {
+ Run_CursorSubScript(NULL,NULL,NULL);
+ return 1;
+}
 /*}}}*/
 /*{{{ Loading script files*/
 LOCAL void
@@ -1947,6 +1952,10 @@ create_main_window (void) {
  shortcut=gtk_shortcut_new(
   gtk_shortcut_trigger_parse_string("<Control>s"),
   gtk_callback_action_new(&save_file_cb,NULL,NULL));
+ gtk_shortcut_controller_add_shortcut(GTK_SHORTCUT_CONTROLLER(ec),shortcut);
+ shortcut=gtk_shortcut_new(
+  gtk_shortcut_trigger_parse_string("<Control>t"),
+  gtk_callback_action_new(&Run_Subscript_Command_cb,NULL,NULL));
  gtk_shortcut_controller_add_shortcut(GTK_SHORTCUT_CONTROLLER(ec),shortcut);
 #endif
  gtk_shortcut_controller_set_scope(GTK_SHORTCUT_CONTROLLER(ec),GTK_SHORTCUT_SCOPE_GLOBAL);

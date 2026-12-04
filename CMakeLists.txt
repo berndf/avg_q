@@ -416,6 +416,13 @@ if(BUILD_TESTING)
    set_tests_properties(${testname} PROPERTIES WORKING_DIRECTORY ${HDF5_TESTDIR})
   endforeach()
  endif()
+
+ # interpolate_channels and laplacian tests. These only read their .asc
+ # fixtures, so they run in the TestSuite source directory.
+ foreach(testname interpolate_channels laplacian)
+  add_test(NAME ${testname} COMMAND avg_q_vogl ${CMAKE_CURRENT_SOURCE_DIR}/TestSuite/${testname}.script)
+  set_tests_properties(${testname} PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/TestSuite)
+ endforeach()
 endif()
 
 # ---------------------------------------------------------------------------

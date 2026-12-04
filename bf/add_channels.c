@@ -222,6 +222,9 @@ add_channels_or_points(transform_info_ptr const to_tinfo, transform_info_ptr con
     for (channel=0; channel<channels_in_fromtinfo; channel++) {
      stringsize+=strlen(from_tinfo->channelnames[channellist==NULL ? channel : channellist[channel]-1])+1;
     }
+    if (to_tinfo->xchannelname!=NULL) {
+     stringsize+=strlen(to_tinfo->xchannelname)+1;
+    }
     if (new_channelnames==NULL || (in_strings=new_channelstrings=(char *)malloc(stringsize))==NULL) {
      ERREXIT(to_tinfo->emethods, "add_channels: Error allocating channel name memory.\n");
     }
@@ -234,6 +237,12 @@ add_channels_or_points(transform_info_ptr const to_tinfo, transform_info_ptr con
      new_channelnames[new_channel]=in_strings;
      strcpy(in_strings, from_tinfo->channelnames[channellist==NULL ? channel : channellist[channel]-1]);
      in_strings+=strlen(in_strings)+1;
+    }
+    if (to_tinfo->xchannelname!=NULL) {
+     /* xchannelname may point into the channelnames memory freed below, so
+      * copy it to the end of the new strings block and repoint it there. */
+     strcpy(in_strings, to_tinfo->xchannelname);
+     to_tinfo->xchannelname=in_strings;
     }
     free_pointer((void **)&to_tinfo->channelnames[0]);
     free_pointer((void **)&to_tinfo->channelnames);

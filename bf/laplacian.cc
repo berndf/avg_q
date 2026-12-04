@@ -154,9 +154,11 @@ LaplacianChannels::LaplacianChannels(transform_info_ptr tinfo, int chan, TPoints
 
  /* Construct a 2-dimensional coordinate system normal to the mean of all
   * adjacent triangle normals */
- while ((thistr=thistr->find(tp))!=(Triangles*)Empty) {
-  normal=normal+thistr->normal();
-  thistr=(Triangles*)thistr->next();
+ while (thistr!=(Triangles*)Empty) {
+  Triangles* const found=thistr->find(tp);
+  if (found==(Triangles*)Empty) break;
+  normal=normal+found->normal();
+  thistr=(Triangles*)found->next();
  }
  normal.normalize();
  ex= *tr->p2 - *tp; ex= ex - ex*(ex*normal); ex.normalize();
@@ -335,6 +337,8 @@ laplacian_init(transform_info_ptr tinfo) {
  transform_argument *args=tinfo->methods->arguments;
  int channel, tpoint;
  TPoints* tp;
+ TPoints* tp_first, *tp_last;
+ LaplacianChannels* laplacian_channels_first, *laplacian_channels_last;
 
  if (args[ARGS_CHANNELNAMES].is_set) {
   /* Note that this is NULL if no channel matched, which is why we need have_channel_list as well... */
@@ -368,25 +372,36 @@ laplacian_init(transform_info_ptr tinfo) {
  if ((local_arg->active_channels_list=(int *)malloc(tpoint*sizeof(int)))==NULL) {
   ERREXIT(tinfo->emethods, "laplacian: Error allocating active_channels_list\n");
  }
- local_arg->tp=(TPoints*)Empty;
+ /* Build the TPoints list of the channel positions explicitly; addmember
+  * must not be called on the Empty list head. */
+ tp_first=tp_last=NULL;
  tpoint=0;
  for (channel=0; channel<tinfo->nr_of_channels; channel++) {
   if (!local_arg->have_channel_list || is_in_channellist(channel+1, local_arg->channel_list)) {
-   local_arg->tp=(TPoints*)local_arg->tp->addmember(new TPoints(tinfo->probepos[3*channel], tinfo->probepos[3*channel+1], tinfo->probepos[3*channel+2]));
+   TPoints* const p=new TPoints(tinfo->probepos[3*channel], tinfo->probepos[3*channel+1], tinfo->probepos[3*channel+2]);
+   if (tp_first==NULL) {
+    tp_first=tp_last=p;
+   } else {
+    tp_last=(TPoints*)tp_last->addmember(p);
+    tp_last=p;
+   }
    local_arg->active_channels_list[tpoint]=channel;
    tpoint++;
   }
  }
- local_arg->cm=new ConvexMesh(local_arg->tp);
+ local_arg->tp=tp_first;
+ local_arg->cm=new ConvexMesh(tp_first);
  /*}}}  */
           
  /*{{{  Construct local surfaces and initialize LaplacianChannels*/
  tp=(TPoints*)local_arg->tp->first();
- local_arg->laplacian_channels=(LaplacianChannels*)Empty;
+ laplacian_channels_first=laplacian_channels_last=NULL;
  for (channel=0; channel<tinfo->nr_of_channels; channel++) {
   if (!local_arg->have_channel_list || is_in_channellist(channel+1, local_arg->channel_list)) {
    Boundary* surrounding=(Boundary*)Empty;
-   Triangles* tr=((Triangles*)local_arg->cm->tr->first())->find(tp);
+   int steps=0;
+   Triangles* const first_tr=(Triangles*)local_arg->cm->tr->first();
+   Triangles* tr=(first_tr==(Triangles*)Empty)?(Triangles*)Empty:first_tr->find(tp);
    if (tr==(Triangles*)Empty) {
     ERREXIT1(tinfo->emethods, "laplacian_init: Can't find a triangle for channel %d.\n", MSGPARM(channel));
    }
@@ -395,27 +410,44 @@ laplacian_init(transform_info_ptr tinfo) {
    surrounding=(Boundary*)surrounding->addmember(new Boundary(tr->p3));
    while (TRUE) {
     Point* p3=tr->p3;
-    Triangles* newtr=((Triangles*)local_arg->cm->tr->first())->find(tp,p3);
+    Triangles* newtr=first_tr->find(tp,p3);
 
     if (newtr!=(Triangles*)Empty && newtr==tr) {
-     newtr=((Triangles*)tr->next())->find(tp,p3);
+     /* tr->next() is Empty if tr is the last triangle in the list; calling
+      * find on that Empty this is undefined behaviour and crashes (the
+      * compiler assumes this!=NULL), so guard it and end the walk instead. */
+     Triangles* const next_tr=(Triangles*)tr->next();
+     newtr=(next_tr==(Triangles*)Empty)?(Triangles*)Empty:next_tr->find(tp,p3);
     }
     tr=newtr;
     if (tr==(Triangles*)Empty) break;
     tr->make_firstpoint(tp);
     if (((Boundary*)surrounding->first())->find(tr->p3)!=(Boundary*)Empty) break;
     surrounding=(Boundary*)surrounding->addmember(new Boundary(tr->p3));
+    if (++steps>tinfo->nr_of_channels+2) {
+     TRACEMS(tinfo->emethods, 0, "laplacian_init: Neighbor search did not terminate, using the channels found so far.\n");
+     break;
+    }
    }
 
    if (tr!=(Triangles*)Empty) {
-    local_arg->laplacian_channels=(LaplacianChannels*)local_arg->laplacian_channels->addmember(new LaplacianChannels(tinfo, channel, tp, surrounding));
+    LaplacianChannels* const laplacian_channel=new LaplacianChannels(tinfo, channel, tp, surrounding);
+    if (laplacian_channels_first==NULL) {
+     laplacian_channels_first=laplacian_channels_last=laplacian_channel;
+    } else {
+     laplacian_channels_last=(LaplacianChannels*)laplacian_channels_last->addmember(laplacian_channel);
+     laplacian_channels_last=laplacian_channel;
+    }
    }
 
-   delete surrounding;
+   ((Boundary*)surrounding->first())->delall();
    tp=(TPoints*)tp->next();
   }
  }
- local_arg->laplacian_channels=(LaplacianChannels*)local_arg->laplacian_channels->first();
+ if (laplacian_channels_first==NULL) {
+  ERREXIT(tinfo->emethods, "laplacian_init: No channel with a surrounding closed path found.\n");
+ }
+ local_arg->laplacian_channels=laplacian_channels_first;
  local_arg->nr_of_laplacian_channels=local_arg->laplacian_channels->nr_of_members();
  /*}}}  */
 
@@ -458,7 +490,7 @@ laplacian_init(transform_info_ptr tinfo) {
   local_arg->laplacian_channels->construct_matrix(&D);
   /* construct_matrix will only fill the LaplacianChannel part of the matrix: */
   for (channel=0; channel<tinfo->nr_of_channels; channel++) {
-   if (!local_arg->have_channel_list && !is_in_channellist(channel+1, local_arg->channel_list)) {
+   if (local_arg->have_channel_list && !is_in_channellist(channel+1, local_arg->channel_list)) {
     D.current_element=channel;
     WRITE_ELEMENT(&D, 1.0);
     array_nextvector(&D);
@@ -500,6 +532,9 @@ laplacian(transform_info_ptr tinfo) {
    }
   }
  }
+ if (tinfo->xchannelname!=NULL) {
+  stringlength+=strlen(tinfo->xchannelname)+1;
+ }
  /*}}}  */
 
  outdata.nr_of_elements=nr_of_output_channels;
@@ -537,6 +572,12 @@ laplacian(transform_info_ptr tinfo) {
     output_channel++;
    }
   }
+ }
+ if (tinfo->xchannelname!=NULL) {
+  /* xchannelname may point into the channelnames memory freed below, so
+   * copy it to the end of the new strings block and repoint it there. */
+  strcpy(in_buffer, tinfo->xchannelname);
+  tinfo->xchannelname=in_buffer;
  }
  /*}}}  */
 
@@ -579,11 +620,21 @@ laplacian_exit(transform_info_ptr tinfo) {
 
  free_pointer((void **)&local_arg->channel_list);
  free_pointer((void **)&local_arg->active_channels_list);
- local_arg->laplacian_channels->delall();
- local_arg->laplacian_channels=(LaplacianChannels*)Empty;
- delete local_arg->cm;
- local_arg->cm=(ConvexMesh*)Empty;
- local_arg->tp->delall();
+ if (local_arg->laplacian_channels!=(LaplacianChannels*)Empty) {
+  local_arg->laplacian_channels->delall();
+  local_arg->laplacian_channels=(LaplacianChannels*)Empty;
+ }
+ if (local_arg->cm!=(ConvexMesh*)Empty) {
+  if (local_arg->cm->tr!=(Triangles*)Empty) ((Triangles*)local_arg->cm->tr->first())->delall();
+  if (local_arg->cm->boundary!=(Boundary*)Empty) ((Boundary*)local_arg->cm->boundary->first())->delall();
+  if (local_arg->tp!=(TPoints*)Empty) local_arg->tp->delall();
+  /* ~ConvexMesh would delete the tp, tr and boundary list heads once more: */
+  local_arg->cm->tp=(TPoints*)Empty;
+  local_arg->cm->tr=(Triangles*)Empty;
+  local_arg->cm->boundary=(Boundary*)Empty;
+  delete local_arg->cm;
+  local_arg->cm=(ConvexMesh*)Empty;
+ }
  local_arg->tp=(TPoints*)Empty;
 
  tinfo->methods->init_done=FALSE;

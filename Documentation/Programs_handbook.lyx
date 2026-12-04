@@ -8594,6 +8594,58 @@ channelnames:
 \end_deeper
 \end_deeper
 \begin_layout Description
+interpolate_channels:
+\begin_inset Index idx
+range none
+pageformat default
+status collapsed
+
+\begin_layout Plain Layout
+interpolate
+\begin_inset ERT
+status collapsed
+
+\begin_layout Plain Layout
+
+\backslash
+_
+\end_layout
+
+\end_inset
+
+channels
+\end_layout
+
+\end_inset
+
+ Transform method to add one or more channels with the given positions,
+ whose values are calculated as the average of the nearest surrounding channels.
+ The averaging is done separately for each data point.
+ The surrounding channels are determined by triangulating the channel positions
+ (TriAn suite),
+ like the laplacian method does.
+ Multiple channelname x y z argument blocks are processed in order,
+ each channel being added to the data already containing the previously
+ interpolated channels, so that these are available as sources for the
+ following ones.
+ For a position outside the convex hull of the given channel positions,
+ the average of the two flanking hull channels is used;
+ if no surrounding channels can be determined at all,
+ the single nearest channel is used.
+\begin_inset Separator latexpar
+\end_inset
+
+
+\end_layout
+
+\begin_deeper
+\begin_layout Description
+Arguments:
+ channelname1 x1 y1 z1 [channelname2 x2 y2 z2 ...]
+\end_layout
+
+\end_deeper
+\begin_layout Description
 invert:
 \begin_inset Index idx
 range none
@@ -8801,7 +8853,7 @@ laplacian
 \begin_inset Newline newline
 \end_inset
 
-Note that the option -n described below is correctly processed ( i.e.
+Note that the option -n described below is correctly processed (i.e.
  the named channels are excluded from the triangulation but added as extra rows containing single unity columns at the bottom of the matrix),
  but the option -D has no effect on the matrix obtained using -M.
  The normal processing is not affected by this option.
